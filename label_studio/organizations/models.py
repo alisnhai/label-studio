@@ -17,12 +17,31 @@ OrganizationMemberMixin = load_func(settings.ORGANIZATION_MEMBER_MIXIN)
 
 class OrganizationMember(OrganizationMemberMixin, models.Model):
     """ """
+    
+    # Role choices for RBAC
+    ROLE_ADMIN = 'admin'
+    ROLE_REVIEWER = 'reviewer' 
+    ROLE_ANNOTATOR = 'annotator'
+    
+    ROLE_CHOICES = [
+        (ROLE_ADMIN, 'Administrator'),
+        (ROLE_REVIEWER, 'Reviewer'),
+        (ROLE_ANNOTATOR, 'Annotator'),
+    ]
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='om_through', help_text='User ID'
     )
     organization = models.ForeignKey(
         'organizations.Organization', on_delete=models.CASCADE, help_text='Organization ID'
+    )
+    
+    # Add role field for RBAC
+    role = models.CharField(
+        max_length=20,
+        choices=ROLE_CHOICES,
+        default=ROLE_ANNOTATOR,
+        help_text='User role within the organization'
     )
 
     created_at = models.DateTimeField(_('created at'), auto_now_add=True)
@@ -37,6 +56,18 @@ class OrganizationMember(OrganizationMemberMixin, models.Model):
         help_text='Timestamp indicating when the organization member was marked as deleted.  '
         'If NULL, the member is not considered deleted.',
     )
+    
+    def is_admin(self):
+        """Check if user has admin role"""
+        return self.role == self.ROLE_ADMIN
+    
+    def is_reviewer(self):
+        """Check if user has reviewer role"""
+        return self.role == self.ROLE_REVIEWER
+        
+    def is_annotator(self):
+        """Check if user has annotator role"""
+        return self.role == self.ROLE_ANNOTATOR
 
     # objects = OrganizationMemberQuerySet.as_manager()
 
@@ -135,7 +166,9 @@ class Organization(OrganizationMixin, models.Model):
         return self.projects.filter(members__user=user).exists()
 
     def has_permission(self, user):
-        return OrganizationMember.objects.filter(user=user, organization=self, deleted_at__isnull=True).exists()
+        """Check if user has permission to access this organization using RBAC"""
+        from core.rbac import user_has_org_permission
+        return user_has_org_permission(user, self, 'organizations.view')
 
     def add_user(self, user):
         if self.users.filter(pk=user.pk).exists():

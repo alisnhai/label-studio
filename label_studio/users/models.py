@@ -238,6 +238,47 @@ class User(UserMixin, AbstractBaseUser, PermissionsMixin, UserLastActivityMixin)
         elif self.first_name and self.last_name:
             initials = self.first_name[0:1] + self.last_name[0:1]
         return initials
+    
+    # RBAC Helper Methods
+    def get_organization_role(self, organization=None):
+        """Get user's role in organization"""
+        from core.rbac import get_user_org_role
+        org = organization or self.active_organization
+        if not org:
+            return None
+        return get_user_org_role(self, org)
+    
+    def get_project_role(self, project):
+        """Get user's role in specific project"""
+        from core.rbac import get_user_project_role
+        return get_user_project_role(self, project)
+    
+    def is_organization_admin(self, organization=None):
+        """Check if user is admin in organization"""
+        org = organization or self.active_organization
+        if not org:
+            return False
+        return self.get_organization_role(org) == 'admin'
+    
+    def can_access_project(self, project):
+        """Check if user can access project"""
+        from core.rbac import user_can_access_project
+        return user_can_access_project(self, project)
+    
+    def can_create_annotations(self, project):
+        """Check if user can create annotations in project"""
+        from core.rbac import user_can_create_annotations
+        return user_can_create_annotations(self, project)
+    
+    def can_review_annotations(self, project):
+        """Check if user can review annotations in project"""
+        from core.rbac import user_can_review_annotations
+        return user_can_review_annotations(self, project)
+    
+    def can_manage_project(self, project):
+        """Check if user can manage project settings"""
+        from core.rbac import user_can_manage_project
+        return user_can_manage_project(self, project)
 
 
 @receiver(post_save, sender=User)

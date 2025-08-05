@@ -1,6 +1,7 @@
 from typing import TYPE_CHECKING, Mapping, Optional
 
 from core.redis import start_job_async_or_sync
+from core.rbac import user_can_access_project
 from django.db.models import QuerySet
 from django.utils.functional import cached_property
 from projects.functions.utils import get_unique_ids_list
@@ -73,10 +74,10 @@ class ProjectMixin:
 
     def has_permission(self, user):
         """
-        Dummy stub for has_permission
+        Check if user has permission to access this project based on RBAC
         """
         user.project = self  # link for activity log
-        return True
+        return user_can_access_project(user, self)
 
     def _can_use_overlap(self):
         """

@@ -1229,14 +1229,53 @@ class LabelStreamHistory(models.Model):
 
 
 class ProjectMember(models.Model):
+    
+    # Project-level role choices
+    ROLE_MANAGER = 'manager'  # Can manage project settings, assign tasks
+    ROLE_REVIEWER = 'reviewer'  # Can review annotations
+    ROLE_ANNOTATOR = 'annotator'  # Can create annotations
+    
+    PROJECT_ROLE_CHOICES = [
+        (ROLE_MANAGER, 'Project Manager'),
+        (ROLE_REVIEWER, 'Reviewer'),
+        (ROLE_ANNOTATOR, 'Annotator'),
+    ]
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='project_memberships', help_text='User ID'
     )
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='members', help_text='Project ID')
+    
+    # Add project-level role
+    role = models.CharField(
+        max_length=20,
+        choices=PROJECT_ROLE_CHOICES,
+        default=ROLE_ANNOTATOR,
+        help_text='User role within this specific project'
+    )
+    
     enabled = models.BooleanField(default=True, help_text='Project member is enabled')
     created_at = models.DateTimeField(_('created at'), auto_now_add=True)
     updated_at = models.DateTimeField(_('updated at'), auto_now=True)
+    
+    def is_manager(self):
+        """Check if user is project manager"""
+        return self.role == self.ROLE_MANAGER
+    
+    def is_reviewer(self):
+        """Check if user is project reviewer"""
+        return self.role == self.ROLE_REVIEWER
+        
+    def is_annotator(self):
+        """Check if user is project annotator"""
+        return self.role == self.ROLE_ANNOTATOR
+    
+    class Meta:
+        unique_together = ['user', 'project']
+        indexes = [
+            models.Index(fields=['user', 'project']),
+            models.Index(fields=['role']),
+        ]
 
 
 class ProjectSummary(models.Model):
